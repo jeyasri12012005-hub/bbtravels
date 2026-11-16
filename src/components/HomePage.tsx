@@ -56,7 +56,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToBooking }) => {
           {/* Premium Coach Bus Photograph */}
           <div className="relative aspect-16/9 sm:aspect-21/9 w-full overflow-hidden bg-slate-900">
             <img
-              src="/images/bb_travels_bus.jpg"
+              src="https://tqebrzljpjmzhguwrpof.supabase.co/storage/v1/object/public/bbtravels/bb%20travels%20hero%20section.jpeg"
               alt="BB Travels Luxury Passenger Bus"
               referrerPolicy="no-referrer"
               onError={(e) => {
