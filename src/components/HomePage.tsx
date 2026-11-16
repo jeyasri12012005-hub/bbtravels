@@ -1,97 +1,595 @@
-import React from 'react';
-import { COMPANY_DETAILS } from '../data/initialBusData';
-import { Ticket, MessageSquare, ArrowRight, ShieldCheck, Sparkles } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  COMPANY_DETAILS,
+  POPULAR_ROUTES,
+  SPECIAL_OFFERS,
+  CUSTOMER_REVIEWS,
+} from '../data/initialBusData';
+import { SearchCriteria, PopularRoute } from '../types/bus';
+import {
+  Ticket,
+  MessageSquare,
+  ArrowRight,
+  ArrowLeftRight,
+  Calendar,
+  MapPin,
+  Search,
+  Armchair,
+  Sparkles,
+  Smartphone,
+  Compass,
+  Headphones,
+  ShieldCheck,
+  Tag,
+  MessageCircleHeart,
+  Star,
+  AlertCircle,
+} from 'lucide-react';
 
 interface HomePageProps {
+  initialSearch: SearchCriteria;
+  onSearchBus: (criteria: SearchCriteria) => void;
   onNavigateToBooking: () => void;
 }
 
-export const HomePage: React.FC<HomePageProps> = ({ onNavigateToBooking }) => {
+const WHY_CHOOSE_FEATURES = [
+  {
+    id: 'seating',
+    title: 'Comfortable Passenger Seating',
+    description:
+      'Spacious 2+1 luxury reclining seats engineered with supportive headrests and generous legroom.',
+    icon: Armchair,
+  },
+  {
+    id: 'interior',
+    title: 'Premium Bus Interior',
+    description:
+      'Well-maintained, air-conditioned passenger cabins with refined ambient lighting and clean aisles.',
+    icon: Sparkles,
+  },
+  {
+    id: 'booking',
+    title: 'Easy Online Booking',
+    description:
+      'Pick your exact window or aisle seat from our live seat layout and dispatch via WhatsApp.',
+    icon: Smartphone,
+  },
+  {
+    id: 'convenience',
+    title: 'Customer Convenience',
+    description:
+      'Convenient boarding and dropping points across Madurai, Chennai, Bengaluru, Coimbatore, Trichy, and Salem.',
+    icon: Compass,
+  },
+  {
+    id: 'support',
+    title: 'Reliable Customer Support',
+    description:
+      'Direct phone helpline and dedicated WhatsApp booking assistance from our Madurai office.',
+    icon: Headphones,
+  },
+  {
+    id: 'experience',
+    title: 'Comfortable Travel Experience',
+    description:
+      'Smooth multi-axle highway ride quality paired with clean refreshment stops along major corridors.',
+    icon: ShieldCheck,
+  },
+];
+
+export const HomePage: React.FC<HomePageProps> = ({
+  initialSearch,
+  onSearchBus,
+  onNavigateToBooking,
+}) => {
+  const [fromCity, setFromCity] = useState(initialSearch.fromCity);
+  const [toCity, setToCity] = useState(initialSearch.toCity);
+  const [journeyDate, setJourneyDate] = useState(initialSearch.journeyDate);
+  const [searchError, setSearchError] = useState<string | null>(null);
+
   const whatsappUrl = `https://api.whatsapp.com/send?phone=${COMPANY_DETAILS.whatsappNumberDigits}&text=Hello%20BB%20Travels!%20I%20would%20like%20to%20inquire%20about%20ticket%20booking.`;
 
+  const handleSwapCities = () => {
+    setFromCity(toCity);
+    setToCity(fromCity);
+    setSearchError(null);
+  };
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (fromCity === toCity) {
+      setSearchError('Please choose different departure and destination cities.');
+      return;
+    }
+    setSearchError(null);
+    onSearchBus({ fromCity, toCity, journeyDate });
+  };
+
+  const handleBookRoute = (route: PopularRoute) => {
+    onSearchBus({
+      fromCity: route.fromCity,
+      toCity: route.toCity,
+      journeyDate,
+    });
+  };
+
   return (
-    <div className="w-full min-h-[calc(100vh-80px)] flex flex-col justify-between py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-      {/* Minimal Hero Header (Original Black & Gold) */}
-      <div className="text-center pt-2 pb-6 max-w-3xl mx-auto">
-        {/* Main Hero Heading */}
-        <h1 className="text-4xl sm:text-6xl font-black text-white tracking-widest uppercase mb-2 font-serif">
-          {COMPANY_DETAILS.name}
-        </h1>
+    <div className="w-full">
+      {/* ============================================================
+          SECTION 1 – HERO / SEARCH BUS
+         ============================================================ */}
+      <section className="relative overflow-hidden border-b border-[#163B2B] bg-gradient-to-b from-[#060908] via-[#091510] to-[#060908]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
+          {/* Two-Column Hero Layout */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
+            {/* LEFT SIDE: Compact Booking Introduction & Primary CTA */}
+            <div className="lg:col-span-5 flex flex-col justify-center space-y-5">
+              <div className="space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+                  Luxury Intercity Coach Service · Madurai
+                </p>
 
-        {/* Brand Tagline */}
-        <p className="text-base sm:text-lg font-medium text-amber-400 tracking-wide">
-          "{COMPANY_DETAILS.tagline}"
-        </p>
+                <h1
+                  className="font-black text-[#F7F4EA] font-serif tracking-tight leading-[1.08] text-balance"
+                  style={{ fontSize: 'clamp(2.25rem, 4vw, 3.5rem)' }}
+                >
+                  Welcome to{' '}
+                  <span className="bg-gradient-to-r from-[#F0D37A] via-[#D4AF37] to-[#B58E24] bg-clip-text text-transparent">
+                    {COMPANY_DETAILS.name}
+                  </span>
+                </h1>
 
-        {/* Primary Action Buttons */}
-        <div className="flex flex-wrap items-center justify-center gap-4 mt-6">
-          <button
-            onClick={onNavigateToBooking}
-            className="px-8 py-3.5 rounded-2xl text-xs sm:text-sm font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-xl shadow-amber-950/50 transition flex items-center gap-2 group cursor-pointer tracking-wider"
-          >
-            <Ticket className="w-4 h-4" />
-            <span>BOOK YOUR TICKET</span>
-            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition" />
-          </button>
-
-          <a
-            href={whatsappUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-8 py-3.5 rounded-2xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xl shadow-emerald-950/50 transition flex items-center gap-2 cursor-pointer tracking-wider"
-          >
-            <MessageSquare className="w-4 h-4" />
-            <span>CONTACT VIA WHATSAPP</span>
-          </a>
-        </div>
-      </div>
-
-      {/* Main Attraction: ONE Large, Visually Impressive Luxury Passenger Bus Photograph */}
-      <div className="w-full flex-1 mb-8 max-w-6xl mx-auto">
-        <div className="relative rounded-3xl overflow-hidden border-2 border-amber-500/40 shadow-[0_0_50px_rgba(212,175,55,0.18)] bg-slate-950 group">
-          {/* Subtle Golden Glow Accents */}
-          <div className="absolute -top-24 -left-24 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
-          <div className="absolute -bottom-24 -right-24 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
-
-          {/* Premium Coach Bus Photograph */}
-          <div className="relative aspect-16/9 sm:aspect-21/9 w-full overflow-hidden bg-slate-900">
-            <img
-              src="https://tqebrzljpjmzhguwrpof.supabase.co/storage/v1/object/public/bbtravels/bb%20travels%20hero%20section.jpeg"
-              alt="BB Travels Luxury Passenger Bus"
-              referrerPolicy="no-referrer"
-              onError={(e) => {
-                // Fallback to local asset if necessary
-                const target = e.currentTarget;
-                if (!target.src.includes('bb_travels_bus_1793948667171')) {
-                  target.src = '/src/assets/images/bb_travels_bus_1793948667171.jpg';
-                }
-              }}
-              className="w-full h-full object-cover object-center transform transition duration-700 group-hover:scale-102"
-            />
-
-            {/* Subtle Vignette & Gold Frame Overlay */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 pointer-events-none"></div>
-
-            {/* Floating Luxury Insignia */}
-            <div className="absolute bottom-5 left-6 z-10 flex items-center gap-3">
-              <div className="px-3.5 py-1.5 rounded-xl bg-black/80 backdrop-blur-md border border-amber-500/40 text-amber-400 font-serif font-black text-xs sm:text-sm tracking-widest flex items-center gap-2 shadow-xl">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                <span>BB TRAVELS • LUXURY FLEET</span>
+                <p className="text-sm sm:text-base text-[#D6D0C0] leading-relaxed max-w-md">
+                  {COMPANY_DETAILS.tagline} Travel in comfort across Tamil Nadu and Bengaluru with
+                  our 2+1 luxury reclining coaches and simple seat reservation.
+                </p>
               </div>
-              <div className="hidden sm:inline-block text-[11px] text-slate-300 font-mono bg-slate-900/80 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-700">
-                Multi-Axle Air-Conditioned Sleeper & Semi-Sleeper
+
+              <div className="flex flex-wrap items-center gap-3.5 pt-1">
+                <button
+                  type="button"
+                  onClick={onNavigateToBooking}
+                  className="px-7 py-3.5 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-[#E5C158] via-[#D4AF37] to-[#B58E24] hover:from-[#F0D06B] hover:to-[#C79E2F] text-[#060908] shadow-lg shadow-black/50 transition flex items-center gap-2 group cursor-pointer tracking-wider whitespace-nowrap shrink-0"
+                >
+                  <Ticket className="w-4 h-4" />
+                  <span>BOOK YOUR TICKET</span>
+                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition" />
+                </button>
+
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-6 py-3.5 rounded-xl text-xs sm:text-sm font-bold bg-[#0F3D2A] hover:bg-[#155038] border border-[#D4AF37]/45 text-[#F7F4EA] hover:text-[#E5C158] transition flex items-center gap-2 cursor-pointer tracking-wider whitespace-nowrap shrink-0"
+                >
+                  <MessageSquare className="w-4 h-4 text-[#D4AF37]" />
+                  <span>WhatsApp Booking</span>
+                </a>
+              </div>
+
+              <div className="pt-2 text-xs text-[#A9A395] flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>South Veli Street, Madurai - 1</span>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">Helpline: {COMPANY_DETAILS.phone}</span>
+              </div>
+            </div>
+
+            {/* RIGHT SIDE: Existing BB TRAVELS Bus Photograph */}
+            <div className="lg:col-span-7 flex">
+              <div className="relative w-full rounded-2xl overflow-hidden border border-[#D8B45A]/45 shadow-[0_24px_60px_rgba(0,0,0,0.8)] bg-[#0B1410] group">
+                <div className="relative aspect-16/10 min-h-[260px] sm:min-h-[340px] lg:h-full w-full overflow-hidden">
+                  <img
+                    src="https://tqebrzljpjmzhguwrpof.supabase.co/storage/v1/object/public/bbtravels/bb%20travels%20hero%20section.jpeg"
+                    alt="BB Travels Luxury Passenger Bus"
+                    referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.src.includes('bb_travels_bus.jpg')) {
+                        target.src = '/images/bb_travels_bus.jpg';
+                      }
+                    }}
+                    className="w-full h-full object-cover object-center transition duration-700 group-hover:scale-[1.02]"
+                  />
+                  {/* Measured Vignette Scrim */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#090C0B]/60 via-transparent to-[#090C0B]/15 pointer-events-none" />
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </div>
 
-      {/* Subtle Bottom Contact Strip */}
-      <div className="text-center text-xs text-slate-400 pb-2 flex items-center justify-center gap-3 font-medium">
-        <span>South Veli Street, Madurai</span>
-        <span>•</span>
-        <span>24x7 Helpline: +91 7598499066</span>
-      </div>
+          {/* Search Bus Bar (Integrated within Section 1) */}
+          <div className="mt-10 bg-[#0B1812] border border-[#1E4A36] rounded-2xl p-5 sm:p-6 shadow-2xl">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-4 border-b border-[#183B2B]">
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-[#F7F4EA] font-serif">
+                  Search Bus & Reserve Your Seat
+                </h2>
+                <p className="text-xs text-[#A9A395] mt-0.5">
+                  Select your route and travel date to view available seats.
+                </p>
+              </div>
+              <span className="text-xs text-[#D4AF37] font-medium tabular-nums">
+                2+1 Luxury Recliner · ₹850 per seat
+              </span>
+            </div>
+
+            {searchError && (
+              <div className="mb-4 p-3 rounded-xl bg-red-950/70 border border-red-500/50 text-red-200 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+                <span>{searchError}</span>
+              </div>
+            )}
+
+            <form
+              onSubmit={handleSearchSubmit}
+              className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end"
+            >
+              {/* From City */}
+              <div className="md:col-span-3">
+                <label
+                  htmlFor="hero-from-city"
+                  className="block text-xs font-semibold text-[#D4AF37] mb-1.5"
+                >
+                  From Location
+                </label>
+                <div className="relative">
+                  <MapPin className="w-4 h-4 text-[#D4AF37] absolute left-3 top-3 pointer-events-none" />
+                  <select
+                    id="hero-from-city"
+                    value={fromCity}
+                    onChange={(e) => {
+                      setFromCity(e.target.value);
+                      setSearchError(null);
+                    }}
+                    className="w-full bg-[#060908] border border-[#1E4A36] focus:border-[#D4AF37] rounded-xl py-2.5 pl-9 pr-3 text-sm text-[#F7F4EA] focus:outline-none transition"
+                  >
+                    {COMPANY_DETAILS.cities.map((city) => (
+                      <option key={`search-from-${city}`} value={city}>
+                        {city}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Swap Button */}
+              <div className="md:col-span-1 flex justify-center">
+                <button
+                  type="button"
+                  onClick={handleSwapCities}
+                  title="Swap Origin & Destination"
+                  aria-label="Swap Origin and Destination"
+                  className="w-full md:w-10 h-10 rounded-xl bg-[#0F271D] hover:bg-[#173B2C] border border-[#D4AF37]/40 text-[#D4AF37] flex items-center justify-center transition cursor-pointer"
+                >
+                  <ArrowLeftRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* To City */}
+              <div className="md:col-span-3">
+                <label
+                  htmlFor="hero-to-city"
+                  className="block text-xs font-semibold text-[#D4AF37] mb-1.5"
+                >
+                  Destination
+                </label>
+                <div className="relative">
+                  <MapPin className="w-4 h-4 text-[#D4AF37] absolute left-3 top-3 pointer-events-none" />
+                  <select
+                    id="hero-to-city"
+                    value={toCity}
+                    onChange={(e) => {
+                      setToCity(e.target.value);
+                      setSearchError(null);
+                    }}
+                    className="w-full bg-[#060908] border border-[#1E4A36] focus:border-[#D4AF37] rounded-xl py-2.5 pl-9 pr-3 text-sm text-[#F7F4EA] focus:outline-none transition"
+                  >
+                    {COMPANY_DETAILS.cities.map((city) => (
+                      <option key={`search-to-${city}`} value={city}>
+                        {city}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Journey Date */}
+              <div className="md:col-span-3">
+                <label
+                  htmlFor="hero-journey-date"
+                  className="block text-xs font-semibold text-[#D4AF37] mb-1.5"
+                >
+                  Journey Date
+                </label>
+                <div className="relative">
+                  <Calendar className="w-4 h-4 text-[#D4AF37] absolute left-3 top-3 pointer-events-none" />
+                  <input
+                    id="hero-journey-date"
+                    type="date"
+                    required
+                    value={journeyDate}
+                    onChange={(e) => setJourneyDate(e.target.value)}
+                    className="w-full bg-[#060908] border border-[#1E4A36] focus:border-[#D4AF37] rounded-xl py-2.5 pl-9 pr-3 text-sm text-[#F7F4EA] focus:outline-none transition tabular-nums"
+                  />
+                </div>
+              </div>
+
+              {/* Search CTA */}
+              <div className="md:col-span-2">
+                <button
+                  type="submit"
+                  className="w-full py-2.5 px-4 h-[42px] rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-[#E5C158] via-[#D4AF37] to-[#B58E24] hover:from-[#F0D06B] hover:to-[#C79E2F] text-[#060908] shadow-md transition flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+                >
+                  <Search className="w-4 h-4" />
+                  <span>Search Bus</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      {/* ============================================================
+          SECTION 2 – POPULAR ROUTES
+         ============================================================ */}
+      <section className="py-14 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#D4AF37] mb-1.5">
+              Daily Intercity Services
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-black text-[#F7F4EA] font-serif text-balance">
+              Popular Routes
+            </h2>
+          </div>
+          <p className="text-xs sm:text-sm text-[#A9A395] max-w-md">
+            Direct coach connections from Madurai to major cities across Tamil Nadu and Karnataka.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {POPULAR_ROUTES.map((route) => (
+            <div
+              key={route.id}
+              className="bg-[#0B1712] border border-[#1C4532] hover:border-[#D4AF37]/65 rounded-2xl p-5 flex flex-col justify-between transition duration-200 shadow-lg"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <div className="w-9 h-9 rounded-xl bg-[#112A1F] border border-[#D4AF37]/30 flex items-center justify-center text-[#D4AF37]">
+                    <MapPin className="w-4 h-4" />
+                  </div>
+                  <span className="text-sm font-bold text-[#E5C158] font-mono tabular-nums">
+                    ₹{route.fare}
+                  </span>
+                </div>
+
+                <h3 className="text-lg font-bold text-[#F7F4EA] font-serif">
+                  {route.routeLabel}
+                </h3>
+                <p className="text-xs text-[#D4AF37] font-medium mt-1">
+                  {route.coachType}
+                </p>
+
+                <div className="mt-4 pt-3.5 border-t border-[#163829] space-y-1.5 text-xs text-[#A9A395]">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-[#8E897C]">Boarding</span>
+                    <span className="text-[#E6E0D0] text-right font-medium">
+                      {route.boardingPoint}
+                    </span>
+                  </div>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-[#8E897C]">Dropping</span>
+                    <span className="text-[#E6E0D0] text-right font-medium">
+                      {route.droppingPoint}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleBookRoute(route)}
+                className="mt-5 w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-[#123325] hover:bg-gradient-to-r hover:from-[#E5C158] hover:to-[#B58E24] text-[#E5C158] hover:text-[#060908] border border-[#D4AF37]/40 transition flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span>Book Now</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ============================================================
+          SECTION 3 – WHY CHOOSE BB TRAVELS
+         ============================================================ */}
+      <section className="py-14 px-4 sm:px-6 lg:px-8 border-y border-[#143325] bg-[#080F0C]">
+        <div className="max-w-7xl mx-auto">
+          <div className="text-center max-w-2xl mx-auto mb-10">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#D4AF37] mb-1.5">
+              Our Standards
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-black text-[#F7F4EA] font-serif text-balance">
+              Why Choose BB Travels
+            </h2>
+            <p className="text-xs sm:text-sm text-[#A9A395] mt-2">
+              Every journey is designed around passenger comfort, cleanliness, and dependable
+              service from Madurai.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {WHY_CHOOSE_FEATURES.map((feature) => {
+              const Icon = feature.icon;
+              return (
+                <div
+                  key={feature.id}
+                  className="bg-[#0B1611] border border-[#1B4230] hover:border-[#D4AF37]/50 rounded-2xl p-6 transition"
+                >
+                  <div className="w-11 h-11 rounded-xl bg-[#102A1F] border border-[#D4AF37]/35 flex items-center justify-center text-[#D4AF37] mb-4">
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <h3 className="text-base font-bold text-[#F7F4EA] font-serif mb-2">
+                    {feature.title}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[#A9A395] leading-relaxed">
+                    {feature.description}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* ============================================================
+          SECTION 4 – SPECIAL OFFER
+         ============================================================ */}
+      <section className="py-14 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div className="mb-8">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#D4AF37] mb-1.5">
+            Promotions & Seasonal Value
+          </p>
+          <h2 className="text-2xl sm:text-3xl font-black text-[#F7F4EA] font-serif">
+            Special Offers
+          </h2>
+        </div>
+
+        {SPECIAL_OFFERS.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {SPECIAL_OFFERS.map((offer) => (
+              <div
+                key={offer.id}
+                className="bg-[#0D281D] border border-[#D4AF37]/50 rounded-2xl p-6 flex flex-col justify-between gap-4"
+              >
+                <div>
+                  <h3 className="text-lg font-bold text-[#F7F4EA] font-serif">{offer.title}</h3>
+                  <p className="text-sm text-[#D6D0C0] mt-2">{offer.description}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onNavigateToBooking}
+                  className="self-start px-5 py-2.5 rounded-xl text-xs font-bold bg-[#D4AF37] text-[#060908] hover:bg-[#E5C158] transition cursor-pointer"
+                >
+                  Book Your Ticket
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0D281D] via-[#091812] to-[#060908] border border-[#D4AF37]/40 p-7 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-xl">
+            <div className="flex items-start gap-4 max-w-2xl">
+              <div className="w-12 h-12 rounded-2xl bg-[#133829] border border-[#D4AF37]/45 flex items-center justify-center text-[#D4AF37] shrink-0">
+                <Tag className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-xl sm:text-2xl font-bold text-[#F7F4EA] font-serif">
+                  Special Offers Coming Soon
+                </h3>
+                <p className="text-xs sm:text-sm text-[#D6D0C0] mt-2 leading-relaxed">
+                  Seasonal fare privileges and travel packages from BB Travels will be announced
+                  here. Standard luxury recliner tickets are currently open for booking at ₹850 per
+                  seat.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={onNavigateToBooking}
+                className="px-6 py-3 rounded-xl text-xs font-bold bg-gradient-to-r from-[#E5C158] via-[#D4AF37] to-[#B58E24] text-[#060908] hover:from-[#F0D06B] hover:to-[#C79E2F] transition flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              >
+                <Ticket className="w-4 h-4" />
+                <span>Book Standard Ticket</span>
+              </button>
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-5 py-3 rounded-xl text-xs font-bold bg-[#0B1712] hover:bg-[#12291F] border border-[#D4AF37]/40 text-[#E5C158] transition flex items-center gap-2 whitespace-nowrap"
+              >
+                <MessageSquare className="w-4 h-4" />
+                <span>Inquire on WhatsApp</span>
+              </a>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* ============================================================
+          SECTION 5 – CUSTOMER FEEDBACK
+         ============================================================ */}
+      <section className="py-14 px-4 sm:px-6 lg:px-8 border-t border-[#143325] bg-[#080F0C]">
+        <div className="max-w-7xl mx-auto">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#D4AF37] mb-1.5">
+                Passenger Voices
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-black text-[#F7F4EA] font-serif">
+                Customer Feedback
+              </h2>
+            </div>
+            <p className="text-xs sm:text-sm text-[#A9A395]">
+              Verified experiences shared by BB Travels passengers.
+            </p>
+          </div>
+
+          {CUSTOMER_REVIEWS.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {CUSTOMER_REVIEWS.map((review) => (
+                <div
+                  key={review.id}
+                  className="bg-[#0B1712] border border-[#1C4532] rounded-2xl p-6 flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center gap-1 text-[#D4AF37] mb-3">
+                      {Array.from({ length: review.rating }).map((_, idx) => (
+                        <Star key={idx} className="w-4 h-4 fill-[#D4AF37]" />
+                      ))}
+                    </div>
+                    <p className="text-sm text-[#D6D0C0] leading-relaxed">"{review.comment}"</p>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-[#163829] text-xs">
+                    <span className="font-bold text-[#F7F4EA]">{review.customerName}</span>
+                    {review.route && (
+                      <span className="text-[#A9A395] ml-2">· {review.route}</span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-[#0B1712] border border-[#1D4734] p-7 sm:p-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+              <div className="flex items-start gap-4 max-w-2xl">
+                <div className="w-12 h-12 rounded-2xl bg-[#112A1F] border border-[#D4AF37]/35 flex items-center justify-center text-[#D4AF37] shrink-0">
+                  <MessageCircleHeart className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold text-[#F7F4EA] font-serif">
+                    Customer Reviews Coming Soon
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[#A9A395] mt-1.5 leading-relaxed">
+                    Verified passenger reviews and journey ratings will appear here as travelers
+                    complete their trips. Traveled with BB Travels recently? Share your feedback
+                    with our team directly on WhatsApp.
+                  </p>
+                </div>
+              </div>
+
+              <a
+                href={`https://api.whatsapp.com/send?phone=${COMPANY_DETAILS.whatsappNumberDigits}&text=Hello%20BB%20Travels!%20I%20would%20like%20to%20share%20my%20travel%20feedback.`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-5 py-3 rounded-xl text-xs font-bold bg-[#0F3D2A] hover:bg-[#155038] border border-[#D4AF37]/45 text-[#E5C158] transition flex items-center gap-2 shrink-0 whitespace-nowrap self-start sm:self-center"
+              >
+                <MessageSquare className="w-4 h-4" />
+                <span>Share Feedback on WhatsApp</span>
+              </a>
+            </div>
+          )}
+        </div>
+      </section>
     </div>
   );
 };

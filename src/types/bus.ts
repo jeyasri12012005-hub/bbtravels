@@ -23,6 +23,40 @@ export interface Seat {
   passenger?: Passenger;
 }
 
+export interface SearchCriteria {
+  fromCity: string;
+  toCity: string;
+  journeyDate: string;
+}
+
+export interface PopularRoute {
+  id: string;
+  fromCity: string;
+  toCity: string;
+  routeLabel: string;
+  coachType: string;
+  boardingPoint: string;
+  droppingPoint: string;
+  fare: number;
+}
+
+export interface SpecialOffer {
+  id: string;
+  title: string;
+  description: string;
+  code?: string;
+  validUntil?: string;
+}
+
+export interface CustomerReview {
+  id: string;
+  customerName: string;
+  route?: string;
+  rating: number;
+  comment: string;
+  date?: string;
+}
+
 export interface BookingFormDetails {
   passengerName: string;
   mobileNumber: string;

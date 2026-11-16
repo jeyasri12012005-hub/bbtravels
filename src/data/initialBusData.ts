@@ -1,4 +1,4 @@
-import { Seat, GalleryPhoto } from '../types/bus';
+import { Seat, GalleryPhoto, PopularRoute, SpecialOffer, CustomerReview } from '../types/bus';
 
 export const COMPANY_DETAILS = {
   name: 'BB TRAVELS',
@@ -133,6 +133,52 @@ export const INITIAL_GALLERY_PHOTOS: GalleryPhoto[] = [
     description: 'Ergonomic legroom and premium front perspective from passenger seats.'
   }
 ];
- 
 
+export const POPULAR_ROUTES: PopularRoute[] = [
+  {
+    id: 'madurai-chennai',
+    fromCity: 'Madurai',
+    toCity: 'Chennai',
+    routeLabel: 'Madurai ⇄ Chennai',
+    coachType: 'Luxury AC Multi-Axle',
+    boardingPoint: 'Mattuthavani Omni Bus Stand',
+    droppingPoint: 'Koyambedu CMBT',
+    fare: 850,
+  },
+  {
+    id: 'madurai-bengaluru',
+    fromCity: 'Madurai',
+    toCity: 'Bengaluru',
+    routeLabel: 'Madurai ⇄ Bengaluru',
+    coachType: 'Overnight Express',
+    boardingPoint: 'Mattuthavani Omni Bus Stand',
+    droppingPoint: 'Madiwala',
+    fare: 850,
+  },
+  {
+    id: 'madurai-coimbatore',
+    fromCity: 'Madurai',
+    toCity: 'Coimbatore',
+    routeLabel: 'Madurai ⇄ Coimbatore',
+    coachType: 'Semi-Sleeper Service',
+    boardingPoint: 'Mattuthavani Omni Bus Stand',
+    droppingPoint: 'Gandhipuram Omni Bus Stand',
+    fare: 850,
+  },
+  {
+    id: 'madurai-trichy-salem',
+    fromCity: 'Madurai',
+    toCity: 'Trichy',
+    routeLabel: 'Madurai ⇄ Trichy & Salem',
+    coachType: '2+1 Luxury Recliner',
+    boardingPoint: 'Mattuthavani Omni Bus Stand',
+    droppingPoint: 'Central Bus Stand',
+    fare: 850,
+  },
+];
 
+// Active offers from existing website data (empty until active promotional offers are added)
+export const SPECIAL_OFFERS: SpecialOffer[] = [];
+
+// Genuine customer feedback (empty until verified passenger reviews are added)
+export const CUSTOMER_REVIEWS: CustomerReview[] = [];

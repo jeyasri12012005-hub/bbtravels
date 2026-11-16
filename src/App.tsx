@@ -4,23 +4,30 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { Seat, BookingFormDetails, GalleryPhoto } from './types/bus';
+import { Seat, BookingFormDetails, GalleryPhoto, SearchCriteria } from './types/bus';
 import { INITIAL_SEATS, INITIAL_GALLERY_PHOTOS, COMPANY_DETAILS } from './data/initialBusData';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { HomePage } from './components/HomePage';
 import { BookingPage } from './components/BookingPage';
 import { GalleryPage } from './components/GalleryPage';
-import { CheckCircle2, MessageSquare, X } from 'lucide-react';
+import { CheckCircle2, X } from 'lucide-react';
 
 const LOCAL_STORAGE_SEATS_KEY = 'bb_travels_seats_v2';
-const LOCAL_STORAGE_PHOTOS_KEY = 'bb_travels_gallery_verified_v5';
+const LOCAL_STORAGE_PHOTOS_KEY = 'bb_travels_gallery_supabase_v6';
 
 export default function App() {
-  // Exactly THREE pages per specification
+  // Three website pages matching existing sitemap
   const [activeTab, setActiveTab] = useState<'home' | 'booking' | 'gallery'>('home');
 
-  // Seats State (Synchronized with booking page)
+  // Search Bus / Popular Route Criteria passed into Booking Page
+  const [searchCriteria, setSearchCriteria] = useState<SearchCriteria>({
+    fromCity: 'Madurai',
+    toCity: 'Chennai',
+    journeyDate: '2026-11-09',
+  });
+
+  // Seats State
   const [seats, setSeats] = useState<Seat[]>(() => {
     try {
       const saved = localStorage.getItem(LOCAL_STORAGE_SEATS_KEY);
@@ -36,13 +43,13 @@ export default function App() {
   // Multi-seat selection state
   const [selectedSeatIds, setSelectedSeatIds] = useState<string[]>([]);
 
-  // Gallery Photos (with cache purging to fix empty gallery issue)
+  // Gallery Photos (purges stale previous caches so user's Supabase photos load)
   const [photos, setPhotos] = useState<GalleryPhoto[]>(() => {
     try {
-      // Purge any stale empty caches from previous revisions
       localStorage.removeItem('bb_travels_photos_3d_v1');
       localStorage.removeItem('bb_travels_photos_v1');
       localStorage.removeItem('bb_travels_photos_v2');
+      localStorage.removeItem('bb_travels_gallery_verified_v5');
 
       const saved = localStorage.getItem(LOCAL_STORAGE_PHOTOS_KEY);
       if (saved) {
@@ -62,7 +69,7 @@ export default function App() {
     return INITIAL_GALLERY_PHOTOS;
   });
 
-  // WhatsApp Dispatch Notice (Notification banner)
+  // WhatsApp Dispatch Notice
   const [lastDispatchedBooking, setLastDispatchedBooking] = useState<BookingFormDetails | null>(null);
 
   // Sync seats to persistent localStorage
@@ -83,21 +90,19 @@ export default function App() {
     }
   }, [photos]);
 
-  // Toggle seat selection (synchronized across Home Page and Booking Page)
+  // Toggle seat selection
   const handleToggleSeat = (seatId: string) => {
     const targetSeat = seats.find((s) => s.id === seatId);
     if (!targetSeat || targetSeat.status === 'booked') {
-      return; // Cannot select already booked seat
+      return;
     }
 
     if (selectedSeatIds.includes(seatId)) {
-      // Deselect
       setSelectedSeatIds((prev) => prev.filter((id) => id !== seatId));
       setSeats((prev) =>
         prev.map((s) => (s.id === seatId ? { ...s, status: 'available' } : s))
       );
     } else {
-      // Select
       setSelectedSeatIds((prev) => [...prev, seatId]);
       setSeats((prev) =>
         prev.map((s) => (s.id === seatId ? { ...s, status: 'selected' } : s))
@@ -107,10 +112,6 @@ export default function App() {
 
   // Handle WhatsApp Booking Dispatch
   const handleSubmitBooking = (bookingDetails: BookingFormDetails) => {
-    // 1. Update the booked seats in real-time state:
-    // - Turns selected seats to RED (status = 'booked')
-    // - Dynamically attaches chosen passenger model (Male or Female)
-    // - Home Page 3D transparent bus updates immediately with passenger seated properly inside!
     setSeats((prev) =>
       prev.map((seat) => {
         if (bookingDetails.selectedSeats.includes(seat.id)) {
@@ -131,10 +132,7 @@ export default function App() {
       })
     );
 
-    // 2. Clear current customer selection
     setSelectedSeatIds([]);
-
-    // 3. Show dispatch notice
     setLastDispatchedBooking(bookingDetails);
   };
 
@@ -147,61 +145,61 @@ export default function App() {
     setPhotos((prev) => prev.filter((p) => p.id !== id));
   };
 
-  const navigateToBooking = (seatId?: string) => {
-    if (seatId && !selectedSeatIds.includes(seatId)) {
-      handleToggleSeat(seatId);
-    }
-    setActiveTab('booking');
+  const navigateToTab = (tab: 'home' | 'booking' | 'gallery') => {
+    setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleSearchBus = (criteria: SearchCriteria) => {
+    setSearchCriteria(criteria);
+    navigateToTab('booking');
+  };
+
   return (
-    <div className="min-h-screen bg-[#080e1b] text-slate-100 flex flex-col font-sans selection:bg-amber-500 selection:text-slate-950">
+    <div className="min-h-screen bg-[#060908] text-[#F7F4EA] flex flex-col font-sans selection:bg-[#D4AF37] selection:text-[#060908]">
       {/* Navigation Bar (Three Pages Only) */}
-      <Navbar
-        activeTab={activeTab}
-        onNavigate={(tab) => {
-          setActiveTab(tab);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-      />
+      <Navbar activeTab={activeTab} onNavigate={navigateToTab} />
 
       {/* WhatsApp Dispatch Banner Notice */}
       {lastDispatchedBooking && (
-        <div className="bg-emerald-950/90 border-b border-emerald-500/40 py-2.5 px-4 text-xs text-emerald-200 flex items-center justify-between animate-fade-in z-30">
+        <div className="bg-[#0D281D] border-b border-[#D4AF37]/40 py-2.5 px-4 text-xs text-[#F7F4EA] flex items-center justify-between z-30">
           <div className="max-w-6xl mx-auto flex flex-wrap items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0" />
             <span>
-              Booking inquiry for <strong>{lastDispatchedBooking.passengerName}</strong> ({lastDispatchedBooking.selectedSeats.join(', ')})
-              opened on WhatsApp to <strong>{COMPANY_DETAILS.whatsapp}</strong>.
+              Booking inquiry for <strong>{lastDispatchedBooking.passengerName}</strong> (
+              {lastDispatchedBooking.selectedSeats.join(', ')}) opened on WhatsApp to{' '}
+              <strong className="tabular-nums">{COMPANY_DETAILS.whatsapp}</strong>.
             </span>
-            <span className="text-amber-300 font-medium">
-              Seat(s) marked Red with {lastDispatchedBooking.gender === 'male' ? 'Male' : 'Female'} passenger model!
+            <span className="text-[#E5C158] font-medium">
+              Seat(s) marked Red with{' '}
+              {lastDispatchedBooking.gender === 'male' ? 'Male' : 'Female'} passenger model.
             </span>
             <button
-              onClick={() => {
-                setActiveTab('booking');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="underline font-bold text-white hover:text-amber-300 ml-1 cursor-pointer"
+              type="button"
+              onClick={() => navigateToTab('booking')}
+              className="underline font-bold text-[#E5C158] hover:text-white ml-1 cursor-pointer"
             >
               View Seating Layout
             </button>
           </div>
           <button
+            type="button"
             onClick={() => setLastDispatchedBooking(null)}
-            className="text-emerald-300 hover:text-white p-1"
+            aria-label="Dismiss notice"
+            className="text-[#D6D0C0] hover:text-white p-1 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* Exactly Three Pages */}
+      {/* Pages */}
       <main className="flex-1">
         {activeTab === 'home' && (
           <HomePage
-            onNavigateToBooking={() => navigateToBooking()}
+            initialSearch={searchCriteria}
+            onSearchBus={handleSearchBus}
+            onNavigateToBooking={() => navigateToTab('booking')}
           />
         )}
 
@@ -209,6 +207,7 @@ export default function App() {
           <BookingPage
             seats={seats}
             selectedSeatIds={selectedSeatIds}
+            initialSearch={searchCriteria}
             onToggleSeat={handleToggleSeat}
             onSubmitBooking={handleSubmitBooking}
           />
@@ -223,8 +222,8 @@ export default function App() {
         )}
       </main>
 
-      {/* Footer */}
-      <Footer />
+      {/* Section 6 – Content / Footer */}
+      <Footer onNavigate={navigateToTab} />
     </div>
   );
 }
