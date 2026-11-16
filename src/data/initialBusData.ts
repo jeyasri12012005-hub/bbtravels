@@ -93,7 +93,7 @@ export const INITIAL_GALLERY_PHOTOS: GalleryPhoto[] = [
     category: 'exterior',
     categoryGroup: 'A',
     badge: 'Highway',
-    imageUrl: 'https://tqebrzljpjmzhguwrpof.supabase.co/storage/v1/object/public/bbtravels/bb%20travels%20gallery/bus%20tollgate%20view.jpeg',
+    imageUrl: 'https://tqebrzljpjmzhguwrpof.supabase.co/storage/v1/object/public/bbtravels/bus%20toll%20plaza%20view.jpeg',
     description: 'Smooth highway transit passing through modern toll plazas.'
   },
   {
@@ -102,7 +102,7 @@ export const INITIAL_GALLERY_PHOTOS: GalleryPhoto[] = [
     category: 'exterior',
     categoryGroup: 'A',
     badge: 'Sunrise',
-    imageUrl: 'https://tqebrzljpjmzhguwrpof.supabase.co/storage/v1/object/public/bbtravels/bb%20travels%20gallery/bus%20with%20morning%20view.jpeg',
+    imageUrl: 'https://tqebrzljpjmzhguwrpof.supabase.co/storage/v1/object/public/bbtravels/bus%20morning%20view.jpeg',
     description: 'Cinematic exterior look during early morning sunrise travel.'
   },
   {
@@ -111,7 +111,7 @@ export const INITIAL_GALLERY_PHOTOS: GalleryPhoto[] = [
     category: 'interior',
     categoryGroup: 'B',
     badge: 'Luxury',
-    imageUrl: 'https://tqebrzljpjmzhguwrpof.supabase.co/storage/v1/object/public/bbtravels/bb%20travels%20gallery/full%20seat%20view.jpeg',
+    imageUrl: 'https://tqebrzljpjmzhguwrpof.supabase.co/storage/v1/object/public/bbtravels/seat%20full%20view.jpeg',
     description: 'Spacious and comfortable luxury seating arrangement inside the bus.'
   },
   {
@@ -120,7 +120,7 @@ export const INITIAL_GALLERY_PHOTOS: GalleryPhoto[] = [
     category: 'exterior',
     categoryGroup: 'A',
     badge: 'Rest Stop',
-    imageUrl: 'https://tqebrzljpjmzhguwrpof.supabase.co/storage/v1/object/public/bbtravels/bb%20travels%20gallery/parking%20&%20refreshment.jpeg',
+    imageUrl: 'https://tqebrzljpjmzhguwrpof.supabase.co/storage/v1/object/public/bbtravels/bust%20refreshment%20parking%20view.jpeg',
     description: 'Clean and well-maintained rest stop for passenger refreshment.'
   },
   {
@@ -129,7 +129,7 @@ export const INITIAL_GALLERY_PHOTOS: GalleryPhoto[] = [
     category: 'seats',
     categoryGroup: 'C',
     badge: 'Comfort',
-    imageUrl: 'https://tqebrzljpjmzhguwrpof.supabase.co/storage/v1/object/public/bbtravels/bb%20travels%20gallery/seat%20front%20view.jpeg',
+    imageUrl: 'https://tqebrzljpjmzhguwrpof.supabase.co/storage/v1/object/public/bbtravels/seat%20view.jpeg',
     description: 'Ergonomic legroom and premium front perspective from passenger seats.'
   }
 ];
