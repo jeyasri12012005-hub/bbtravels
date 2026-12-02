@@ -29,6 +29,30 @@ export interface SearchCriteria {
   journeyDate: string;
 }
 
+export interface BoardingStop {
+  name: string;
+  offsetMinutes: number;
+  landmark?: string;
+}
+
+export interface AvailableBusOption {
+  id: string;
+  scheduleId?: string | null;
+  busId?: string | null;
+  busName: string;
+  busNumber: string;
+  coachType: string;
+  departureTime24: string;
+  arrivalTime24: string;
+  departureTimeLabel: string;
+  arrivalTimeLabel: string;
+  durationLabel: string;
+  fare: number;
+  seatCapacity: number;
+  bookedSeatIds: string[];
+  source: 'supabase' | 'standard';
+}
+
 export interface PopularRoute {
   id: string;
   fromCity: string;
@@ -57,7 +81,10 @@ export interface CustomerReview {
   date?: string;
 }
 
+export type PaymentMethod = 'UPI / QR Code' | 'Debit / Credit Card' | 'Net Banking';
+
 export interface BookingFormDetails {
+  bookingId?: string;
   passengerName: string;
   mobileNumber: string;
   gender: Gender;
@@ -66,9 +93,45 @@ export interface BookingFormDetails {
   journeyDate: string;
   passengerCount: number;
   boardingPoint: string;
+  boardingTime?: string;
+  droppingPoint: string;
+  busName?: string;
+  busNumber?: string;
+  coachType?: string;
+  departureTime?: string;
+  arrivalTime?: string;
+  scheduleId?: string | null;
+  selectedSeats: string[];
+  totalAmount: number;
+  paymentMethod?: PaymentMethod;
+  paymentStatus?: 'Paid' | 'Pending';
+  bookingStatus?: 'Confirmed' | 'Pending';
+}
+
+export interface ConfirmedBookingRecord {
+  bookingId: string;
+  passengerName: string;
+  mobileNumber: string;
+  gender: Gender;
+  fromCity: string;
+  toCity: string;
+  routeLabel: string;
+  journeyDate: string;
+  busName: string;
+  busNumber: string;
+  coachType: string;
+  departureTime: string;
+  arrivalTime: string;
+  boardingPoint: string;
+  boardingTime: string;
   droppingPoint: string;
   selectedSeats: string[];
   totalAmount: number;
+  paymentMethod: PaymentMethod | string;
+  paymentStatus: 'Paid' | 'Pending' | 'Partial' | 'Refunded';
+  bookingStatus: 'Confirmed' | 'Pending' | 'Cancelled' | 'Completed';
+  scheduleId?: string | null;
+  createdAt: string;
 }
 
 export interface Booking {

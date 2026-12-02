@@ -5,13 +5,22 @@ import {
   SPECIAL_OFFERS,
   CUSTOMER_REVIEWS,
 } from '../data/initialBusData';
-import { SearchCriteria, PopularRoute } from '../types/bus';
+import { SearchCriteria, PopularRoute, ConfirmedBookingRecord } from '../types/bus';
+import type { PublicWebsiteBundle } from '../types/admin';
+import { lookupPublicBookings } from '../services/adminService';
+import { buildWhatsAppUrl, OFFICIAL_PHONE_DISPLAY } from '../utils/whatsappNotification';
+import { JourneyDatePicker } from './JourneyDatePicker';
+import {
+  formatDisplayDate,
+  getTodayIsoDate,
+  isPastIsoDate,
+  PAST_DATE_ERROR_MESSAGE,
+} from '../utils/dateUtils';
 import {
   Ticket,
   MessageSquare,
   ArrowRight,
   ArrowLeftRight,
-  Calendar,
   MapPin,
   Search,
   Armchair,
@@ -24,12 +33,18 @@ import {
   MessageCircleHeart,
   Star,
   AlertCircle,
+  Megaphone,
+  Clock,
+  CheckCircle2,
+  Loader2,
 } from 'lucide-react';
 
 interface HomePageProps {
   initialSearch: SearchCriteria;
   onSearchBus: (criteria: SearchCriteria) => void;
   onNavigateToBooking: () => void;
+  publicBundle?: PublicWebsiteBundle | null;
+  confirmedBookings?: ConfirmedBookingRecord[];
 }
 
 const WHY_CHOOSE_FEATURES = [
@@ -81,13 +96,62 @@ export const HomePage: React.FC<HomePageProps> = ({
   initialSearch,
   onSearchBus,
   onNavigateToBooking,
+  publicBundle,
+  confirmedBookings = [],
 }) => {
   const [fromCity, setFromCity] = useState(initialSearch.fromCity);
   const [toCity, setToCity] = useState(initialSearch.toCity);
-  const [journeyDate, setJourneyDate] = useState(initialSearch.journeyDate);
+  const [journeyDate, setJourneyDate] = useState(() =>
+    isPastIsoDate(initialSearch.journeyDate) ? getTodayIsoDate() : initialSearch.journeyDate
+  );
   const [searchError, setSearchError] = useState<string | null>(null);
 
-  const whatsappUrl = `https://api.whatsapp.com/send?phone=${COMPANY_DETAILS.whatsappNumberDigits}&text=Hello%20BB%20Travels!%20I%20would%20like%20to%20inquire%20about%20ticket%20booking.`;
+  // Quick Booking Search / Lookup State
+  const [trackQuery, setTrackQuery] = useState('');
+  const [trackLoading, setTrackLoading] = useState(false);
+  const [trackSearched, setTrackSearched] = useState(false);
+  const [trackError, setTrackError] = useState<string | null>(null);
+  const [trackResults, setTrackResults] = useState<ConfirmedBookingRecord[]>([]);
+
+  const homepageContent = publicBundle?.contentMap?.homepage;
+  const aboutContent = publicBundle?.contentMap?.about;
+  const packagesContent = publicBundle?.contentMap?.travel_packages;
+  const announcementContent = publicBundle?.contentMap?.announcements;
+  const contactMeta = (publicBundle?.contentMap?.contact?.metadata || {}) as Record<string, string>;
+
+  const helplinePhone = OFFICIAL_PHONE_DISPLAY;
+  const officeAddress = contactMeta.address || 'South Veli Street, Madurai - 1';
+
+  const heroSubtitle = homepageContent?.subtitle || 'Luxury Intercity Coach Service · Madurai';
+  const heroBody =
+    homepageContent?.body ||
+    `${COMPANY_DETAILS.tagline} Travel in comfort across Tamil Nadu and Bengaluru with our 2+1 luxury reclining coaches and simple seat reservation.`;
+  const heroCtaLabel = homepageContent?.cta_label || 'BOOK YOUR TICKET';
+  const heroImageUrl =
+    homepageContent?.image_url ||
+    'https://tqebrzljpjmzhguwrpof.supabase.co/storage/v1/object/public/bbtravels/bb%20travels%20hero%20section.jpeg';
+
+  const displayRoutes: PopularRoute[] =
+    publicBundle?.activeRoutes && publicBundle.activeRoutes.length > 0
+      ? publicBundle.activeRoutes.slice(0, 4).map((r) => ({
+          id: r.id,
+          fromCity: r.from_location,
+          toCity: r.to_location,
+          routeLabel: `${r.from_location} ⇄ ${r.to_location}`,
+          coachType: r.estimated_duration
+            ? `Luxury AC · ${r.estimated_duration}`
+            : 'Luxury AC Multi-Axle',
+          boardingPoint: r.boarding_points[0] || `${r.from_location} Main Stand`,
+          droppingPoint: r.dropping_points[0] || `${r.to_location} Main Stand`,
+          fare: Number(r.base_fare || 850),
+        }))
+      : POPULAR_ROUTES;
+
+  const activePackages = publicBundle?.activePackages || [];
+
+  const whatsappUrl = buildWhatsAppUrl(
+    'Hello BB Travels! I would like to inquire about ticket booking.'
+  );
 
   const handleSwapCities = () => {
     setFromCity(toCity);
@@ -101,20 +165,89 @@ export const HomePage: React.FC<HomePageProps> = ({
       setSearchError('Please choose different departure and destination cities.');
       return;
     }
+    if (isPastIsoDate(journeyDate)) {
+      setSearchError(PAST_DATE_ERROR_MESSAGE);
+      return;
+    }
     setSearchError(null);
     onSearchBus({ fromCity, toCity, journeyDate });
   };
 
   const handleBookRoute = (route: PopularRoute) => {
+    const validDate = isPastIsoDate(journeyDate) ? getTodayIsoDate() : journeyDate;
     onSearchBus({
       fromCity: route.fromCity,
       toCity: route.toCity,
-      journeyDate,
+      journeyDate: validDate,
     });
+  };
+
+  const runBookingLookup = async (rawQuery: string) => {
+    const clean = rawQuery.trim();
+    const digitsOnly = clean.replace(/\D/g, '');
+
+    if (!clean) {
+      setTrackError('Please enter your Booking ID (e.g. BBT-4829) or 10-digit Mobile Number.');
+      setTrackResults([]);
+      setTrackSearched(false);
+      return;
+    }
+
+    if (clean.length < 3 || (/^\d+$/.test(clean) && digitsOnly.length < 10)) {
+      setTrackError('Enter a valid Booking ID (e.g. BBT-4829) or full 10-digit Mobile Number.');
+      setTrackResults([]);
+      setTrackSearched(false);
+      return;
+    }
+
+    setTrackError(null);
+    setTrackLoading(true);
+    setTrackSearched(true);
+
+    const lowerClean = clean.toLowerCase();
+    const last10Digits = digitsOnly.length >= 10 ? digitsOnly.slice(-10) : '';
+
+    const localMatches = confirmedBookings.filter((item) => {
+      const matchesId = item.bookingId.toLowerCase() === lowerClean;
+      const itemDigits = item.mobileNumber.replace(/\D/g, '').slice(-10);
+      const matchesPhone = Boolean(last10Digits && itemDigits === last10Digits);
+      return matchesId || matchesPhone;
+    });
+
+    const remoteMatches = await lookupPublicBookings(clean);
+
+    const mergedMap = new Map<string, ConfirmedBookingRecord>();
+    [...localMatches, ...remoteMatches].forEach((rec) => {
+      if (!mergedMap.has(rec.bookingId)) {
+        mergedMap.set(rec.bookingId, rec);
+      }
+    });
+
+    setTrackResults(Array.from(mergedMap.values()));
+    setTrackLoading(false);
+  };
+
+  const handleTrackSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void runBookingLookup(trackQuery);
   };
 
   return (
     <div className="w-full">
+      {announcementContent?.is_active && announcementContent.body && (
+        <div className="bg-[#0D281D] border-b border-[#D4AF37]/40 px-4 py-2 text-xs text-[#F7F4EA]">
+          <div className="max-w-7xl mx-auto flex items-center justify-center gap-2 text-center">
+            <Megaphone className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
+            <span>
+              {announcementContent.title && (
+                <strong className="text-[#E5C158] mr-1.5">{announcementContent.title}:</strong>
+              )}
+              {announcementContent.body}
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* ============================================================
           SECTION 1 – HERO / SEARCH BUS
          ============================================================ */}
@@ -126,7 +259,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="lg:col-span-5 flex flex-col justify-center space-y-5">
               <div className="space-y-3">
                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
-                  Luxury Intercity Coach Service · Madurai
+                  {heroSubtitle}
                 </p>
 
                 <h1
@@ -140,8 +273,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </h1>
 
                 <p className="text-sm sm:text-base text-[#D6D0C0] leading-relaxed max-w-md">
-                  {COMPANY_DETAILS.tagline} Travel in comfort across Tamil Nadu and Bengaluru with
-                  our 2+1 luxury reclining coaches and simple seat reservation.
+                  {heroBody}
                 </p>
               </div>
 
@@ -152,7 +284,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   className="px-7 py-3.5 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-[#E5C158] via-[#D4AF37] to-[#B58E24] hover:from-[#F0D06B] hover:to-[#C79E2F] text-[#060908] shadow-lg shadow-black/50 transition flex items-center gap-2 group cursor-pointer tracking-wider whitespace-nowrap shrink-0"
                 >
                   <Ticket className="w-4 h-4" />
-                  <span>BOOK YOUR TICKET</span>
+                  <span>{heroCtaLabel}</span>
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition" />
                 </button>
 
@@ -168,9 +300,9 @@ export const HomePage: React.FC<HomePageProps> = ({
               </div>
 
               <div className="pt-2 text-xs text-[#A9A395] flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span>South Veli Street, Madurai - 1</span>
+                <span>{officeAddress}</span>
                 <span aria-hidden="true">·</span>
-                <span className="tabular-nums">Helpline: {COMPANY_DETAILS.phone}</span>
+                <span className="tabular-nums">Helpline: {helplinePhone}</span>
               </div>
             </div>
 
@@ -179,7 +311,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <div className="relative w-full rounded-2xl overflow-hidden border border-[#D8B45A]/45 shadow-[0_24px_60px_rgba(0,0,0,0.8)] bg-[#0B1410] group">
                 <div className="relative aspect-16/10 min-h-[260px] sm:min-h-[340px] lg:h-full w-full overflow-hidden">
                   <img
-                    src="https://tqebrzljpjmzhguwrpof.supabase.co/storage/v1/object/public/bbtravels/bb%20travels%20hero%20section.jpeg"
+                    src={heroImageUrl}
                     alt="BB Travels Luxury Passenger Bus"
                     referrerPolicy="no-referrer"
                     onError={(e) => {
@@ -197,134 +329,299 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           </div>
 
-          {/* Search Bus Bar (Integrated within Section 1) */}
-          <div className="mt-10 bg-[#0B1812] border border-[#1E4A36] rounded-2xl p-5 sm:p-6 shadow-2xl">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-4 border-b border-[#183B2B]">
+          {/* Search Bus Bar + Check / Track Booking (Side-by-side inside Section 1) */}
+          <div className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+            {/* Existing Search Bus & Reserve Your Seat Card */}
+            <div className="lg:col-span-7 bg-[#0B1812] border border-[#1E4A36] rounded-2xl p-5 sm:p-6 shadow-2xl flex flex-col justify-between">
               <div>
-                <h2 className="text-base sm:text-lg font-bold text-[#F7F4EA] font-serif">
-                  Search Bus & Reserve Your Seat
-                </h2>
-                <p className="text-xs text-[#A9A395] mt-0.5">
-                  Select your route and travel date to view available seats.
-                </p>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-4 border-b border-[#183B2B]">
+                  <div>
+                    <h2 className="text-base sm:text-lg font-bold text-[#F7F4EA] font-serif">
+                      Search Bus & Reserve Your Seat
+                    </h2>
+                    <p className="text-xs text-[#A9A395] mt-0.5">
+                      Select your route and travel date to view available seats.
+                    </p>
+                  </div>
+                  <span className="text-xs text-[#D4AF37] font-medium tabular-nums">
+                    2+1 Luxury Recliner · ₹850 per seat
+                  </span>
+                </div>
+
+                {searchError && (
+                  <div className="mb-4 p-3 rounded-xl bg-red-950/70 border border-red-500/50 text-red-200 text-xs flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+                    <span>{searchError}</span>
+                  </div>
+                )}
               </div>
-              <span className="text-xs text-[#D4AF37] font-medium tabular-nums">
-                2+1 Luxury Recliner · ₹850 per seat
-              </span>
+
+              <form onSubmit={handleSearchSubmit} className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
+                  {/* From City */}
+                  <div className="md:col-span-5">
+                    <label
+                      htmlFor="hero-from-city"
+                      className="block text-xs font-semibold text-[#D4AF37] mb-1.5"
+                    >
+                      From Location
+                    </label>
+                    <div className="relative">
+                      <MapPin className="w-4 h-4 text-[#D4AF37] absolute left-3 top-3 pointer-events-none" />
+                      <select
+                        id="hero-from-city"
+                        value={fromCity}
+                        onChange={(e) => {
+                          setFromCity(e.target.value);
+                          setSearchError(null);
+                        }}
+                        className="w-full bg-[#060908] border border-[#1E4A36] focus:border-[#D4AF37] rounded-xl py-2.5 pl-9 pr-3 text-sm text-[#F7F4EA] focus:outline-none transition"
+                      >
+                        {COMPANY_DETAILS.cities.map((city) => (
+                          <option key={`search-from-${city}`} value={city}>
+                            {city}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Swap Button */}
+                  <div className="md:col-span-2 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={handleSwapCities}
+                      title="Swap Origin & Destination"
+                      aria-label="Swap Origin and Destination"
+                      className="w-full md:w-11 h-10 rounded-xl bg-[#0F271D] hover:bg-[#173B2C] border border-[#D4AF37]/40 text-[#D4AF37] flex items-center justify-center transition cursor-pointer"
+                    >
+                      <ArrowLeftRight className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* To City */}
+                  <div className="md:col-span-5">
+                    <label
+                      htmlFor="hero-to-city"
+                      className="block text-xs font-semibold text-[#D4AF37] mb-1.5"
+                    >
+                      Destination
+                    </label>
+                    <div className="relative">
+                      <MapPin className="w-4 h-4 text-[#D4AF37] absolute left-3 top-3 pointer-events-none" />
+                      <select
+                        id="hero-to-city"
+                        value={toCity}
+                        onChange={(e) => {
+                          setToCity(e.target.value);
+                          setSearchError(null);
+                        }}
+                        className="w-full bg-[#060908] border border-[#1E4A36] focus:border-[#D4AF37] rounded-xl py-2.5 pl-9 pr-3 text-sm text-[#F7F4EA] focus:outline-none transition"
+                      >
+                        {COMPANY_DETAILS.cities.map((city) => (
+                          <option key={`search-to-${city}`} value={city}>
+                            {city}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
+                  {/* Quick-Touch Date Chips + Calendar Picker */}
+                  <div className="md:col-span-8">
+                    <JourneyDatePicker
+                      id="hero-journey-date"
+                      label="Journey Date (Tap a date or use calendar)"
+                      value={journeyDate}
+                      onChange={(nextDate) => {
+                        setJourneyDate(nextDate);
+                        setSearchError(null);
+                      }}
+                      onPastDateAttempt={(msg) => setSearchError(msg)}
+                      compact
+                    />
+                  </div>
+
+                  {/* Search CTA */}
+                  <div className="md:col-span-4">
+                    <button
+                      type="submit"
+                      className="w-full py-2.5 px-4 h-[42px] rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-[#E5C158] via-[#D4AF37] to-[#B58E24] hover:from-[#F0D06B] hover:to-[#C79E2F] text-[#060908] shadow-md transition flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+                    >
+                      <Search className="w-4 h-4" />
+                      <span>Search Bus</span>
+                    </button>
+                  </div>
+                </div>
+              </form>
             </div>
 
-            {searchError && (
-              <div className="mb-4 p-3 rounded-xl bg-red-950/70 border border-red-500/50 text-red-200 text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
-                <span>{searchError}</span>
-              </div>
-            )}
-
-            <form
-              onSubmit={handleSearchSubmit}
-              className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end"
-            >
-              {/* From City */}
-              <div className="md:col-span-3">
-                <label
-                  htmlFor="hero-from-city"
-                  className="block text-xs font-semibold text-[#D4AF37] mb-1.5"
-                >
-                  From Location
-                </label>
-                <div className="relative">
-                  <MapPin className="w-4 h-4 text-[#D4AF37] absolute left-3 top-3 pointer-events-none" />
-                  <select
-                    id="hero-from-city"
-                    value={fromCity}
-                    onChange={(e) => {
-                      setFromCity(e.target.value);
-                      setSearchError(null);
-                    }}
-                    className="w-full bg-[#060908] border border-[#1E4A36] focus:border-[#D4AF37] rounded-xl py-2.5 pl-9 pr-3 text-sm text-[#F7F4EA] focus:outline-none transition"
-                  >
-                    {COMPANY_DETAILS.cities.map((city) => (
-                      <option key={`search-from-${city}`} value={city}>
-                        {city}
-                      </option>
-                    ))}
-                  </select>
+            {/* Check / Track Booking Card */}
+            <div className="lg:col-span-5 bg-[#0B1812] border border-[#1E4A36] rounded-2xl p-5 sm:p-6 shadow-2xl flex flex-col justify-between gap-4">
+              <div>
+                <div className="flex items-center justify-between gap-2 pb-4 mb-4 border-b border-[#183B2B]">
+                  <div>
+                    <h2 className="text-base sm:text-lg font-bold text-[#F7F4EA] font-serif flex items-center gap-2">
+                      <Ticket className="w-4 h-4 text-[#D4AF37]" />
+                      <span>Check / Track Booking</span>
+                    </h2>
+                    <p className="text-xs text-[#A9A395] mt-0.5">
+                      Look up your ticket using Booking ID or Mobile Number.
+                    </p>
+                  </div>
                 </div>
+
+                <form onSubmit={handleTrackSubmit} className="space-y-3">
+                  <div>
+                    <label
+                      htmlFor="track-booking-input"
+                      className="block text-xs font-semibold text-[#D4AF37] mb-1.5"
+                    >
+                      Phone Number or Booking ID
+                    </label>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        id="track-booking-input"
+                        type="text"
+                        value={trackQuery}
+                        onChange={(e) => {
+                          setTrackQuery(e.target.value);
+                          setTrackError(null);
+                        }}
+                        placeholder="e.g. BBT-4829 or 7598499066"
+                        className="flex-1 bg-[#060908] border border-[#1E4A36] focus:border-[#D4AF37] rounded-xl py-2.5 px-3.5 text-sm text-[#F7F4EA] placeholder-[#6B665A] focus:outline-none transition"
+                      />
+                      <button
+                        type="submit"
+                        disabled={trackLoading}
+                        className="px-4 py-2.5 rounded-xl text-xs font-bold bg-[#123325] hover:bg-[#194734] border border-[#D4AF37]/50 text-[#E5C158] transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-60"
+                      >
+                        {trackLoading ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Search className="w-3.5 h-3.5" />
+                        )}
+                        <span>Track Ticket</span>
+                      </button>
+                    </div>
+                  </div>
+                </form>
+
+                {/* Quick Fill Latest Booking if present in current device */}
+                {confirmedBookings.length > 0 && !trackSearched && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-[#A9A395]">
+                    <span>Latest on this device:</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const latestId = confirmedBookings[0].bookingId;
+                        setTrackQuery(latestId);
+                        void runBookingLookup(latestId);
+                      }}
+                      className="px-2 py-0.5 rounded bg-[#060908] border border-[#D4AF37]/40 text-[#E5C158] font-mono font-bold hover:border-[#D4AF37] cursor-pointer"
+                    >
+                      {confirmedBookings[0].bookingId}
+                    </button>
+                  </div>
+                )}
+
+                {trackError && (
+                  <div className="mt-3 p-2.5 rounded-xl bg-red-950/70 border border-red-500/50 text-red-200 text-xs flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+                    <span>{trackError}</span>
+                  </div>
+                )}
+
+                {/* Lookup Results */}
+                {trackSearched && !trackLoading && !trackError && (
+                  <div className="mt-3 space-y-2.5 max-h-56 overflow-y-auto pr-0.5">
+                    {trackResults.length === 0 ? (
+                      <div className="p-3 rounded-xl bg-[#060908] border border-[#1E4A36] text-xs text-[#A9A395]">
+                        No confirmed booking found for{' '}
+                        <strong className="text-[#F7F4EA]">{trackQuery}</strong>. Please verify your
+                        Booking ID or 10-digit mobile number.
+                      </div>
+                    ) : (
+                      trackResults.map((item) => (
+                        <div
+                          key={item.bookingId}
+                          className="p-3.5 rounded-xl bg-[#060908] border border-[#D4AF37]/50 space-y-2 text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#163829]">
+                            <div>
+                              <span className="font-mono font-black text-[#E5C158] text-sm">
+                                {item.bookingId}
+                              </span>
+                              <div className="text-[11px] text-[#D6D0C0] font-medium">
+                                {item.passengerName}
+                              </div>
+                            </div>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#0E3A28] border border-emerald-500/40 text-emerald-300 text-[10px] font-bold">
+                              <CheckCircle2 className="w-3 h-3" />
+                              {item.bookingStatus} · {item.paymentStatus}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2 text-[11px]">
+                            <div>
+                              <span className="text-[#8E897C] block">Route & Date</span>
+                              <span className="text-[#F7F4EA] font-semibold">
+                                {item.routeLabel}
+                              </span>
+                              {item.journeyDate && (
+                                <span className="text-[#A9A395] block tabular-nums">
+                                  {formatDisplayDate(item.journeyDate)}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="text-right">
+                              <span className="text-[#8E897C] block">Seats</span>
+                              <span className="text-[#EAD084] font-mono font-bold">
+                                {item.selectedSeats.join(', ') || 'Assigned'}
+                              </span>
+                              <span className="text-[#D4AF37] block tabular-nums">
+                                ₹{item.totalAmount}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="pt-1.5 border-t border-[#163829] space-y-1 text-[11px]">
+                            <div className="flex items-center gap-1.5 text-[#D6D0C0]">
+                              <Clock className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
+                              <span>
+                                {item.busName} ·{' '}
+                                <strong className="text-[#F7F4EA] tabular-nums">
+                                  {item.departureTime}
+                                  {item.arrivalTime ? ` → ${item.arrivalTime}` : ''}
+                                </strong>
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 text-[#E5C158]">
+                              <MapPin className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
+                              <span>
+                                Boarding: {item.boardingPoint}
+                                {item.boardingTime ? ` (${item.boardingTime})` : ''}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
               </div>
 
-              {/* Swap Button */}
-              <div className="md:col-span-1 flex justify-center">
-                <button
-                  type="button"
-                  onClick={handleSwapCities}
-                  title="Swap Origin & Destination"
-                  aria-label="Swap Origin and Destination"
-                  className="w-full md:w-10 h-10 rounded-xl bg-[#0F271D] hover:bg-[#173B2C] border border-[#D4AF37]/40 text-[#D4AF37] flex items-center justify-center transition cursor-pointer"
-                >
-                  <ArrowLeftRight className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* To City */}
-              <div className="md:col-span-3">
-                <label
-                  htmlFor="hero-to-city"
-                  className="block text-xs font-semibold text-[#D4AF37] mb-1.5"
-                >
-                  Destination
-                </label>
-                <div className="relative">
-                  <MapPin className="w-4 h-4 text-[#D4AF37] absolute left-3 top-3 pointer-events-none" />
-                  <select
-                    id="hero-to-city"
-                    value={toCity}
-                    onChange={(e) => {
-                      setToCity(e.target.value);
-                      setSearchError(null);
-                    }}
-                    className="w-full bg-[#060908] border border-[#1E4A36] focus:border-[#D4AF37] rounded-xl py-2.5 pl-9 pr-3 text-sm text-[#F7F4EA] focus:outline-none transition"
-                  >
-                    {COMPANY_DETAILS.cities.map((city) => (
-                      <option key={`search-to-${city}`} value={city}>
-                        {city}
-                      </option>
-                    ))}
-                  </select>
+              {!trackSearched && (
+                <div className="p-3.5 rounded-xl bg-[#060908] border border-[#163829] text-[11px] text-[#A9A395] leading-relaxed">
+                  Confirmed online bookings receive an instant{' '}
+                  <strong className="text-[#E5C158] font-mono">BBT-XXXX</strong> ID. Track your
+                  seat numbers, departure timing, and Madurai boarding point anytime here.
                 </div>
-              </div>
-
-              {/* Journey Date */}
-              <div className="md:col-span-3">
-                <label
-                  htmlFor="hero-journey-date"
-                  className="block text-xs font-semibold text-[#D4AF37] mb-1.5"
-                >
-                  Journey Date
-                </label>
-                <div className="relative">
-                  <Calendar className="w-4 h-4 text-[#D4AF37] absolute left-3 top-3 pointer-events-none" />
-                  <input
-                    id="hero-journey-date"
-                    type="date"
-                    required
-                    value={journeyDate}
-                    onChange={(e) => setJourneyDate(e.target.value)}
-                    className="w-full bg-[#060908] border border-[#1E4A36] focus:border-[#D4AF37] rounded-xl py-2.5 pl-9 pr-3 text-sm text-[#F7F4EA] focus:outline-none transition tabular-nums"
-                  />
-                </div>
-              </div>
-
-              {/* Search CTA */}
-              <div className="md:col-span-2">
-                <button
-                  type="submit"
-                  className="w-full py-2.5 px-4 h-[42px] rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-[#E5C158] via-[#D4AF37] to-[#B58E24] hover:from-[#F0D06B] hover:to-[#C79E2F] text-[#060908] shadow-md transition flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
-                >
-                  <Search className="w-4 h-4" />
-                  <span>Search Bus</span>
-                </button>
-              </div>
-            </form>
+              )}
+            </div>
           </div>
         </div>
       </section>
@@ -348,7 +645,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {POPULAR_ROUTES.map((route) => (
+          {displayRoutes.map((route) => (
             <div
               key={route.id}
               className="bg-[#0B1712] border border-[#1C4532] hover:border-[#D4AF37]/65 rounded-2xl p-5 flex flex-col justify-between transition duration-200 shadow-lg"
@@ -406,14 +703,14 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="max-w-7xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-10">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#D4AF37] mb-1.5">
-              Our Standards
+              {aboutContent?.subtitle || 'Our Standards'}
             </p>
             <h2 className="text-2xl sm:text-3xl font-black text-[#F7F4EA] font-serif text-balance">
-              Why Choose BB Travels
+              {aboutContent?.title || 'Why Choose BB Travels'}
             </h2>
             <p className="text-xs sm:text-sm text-[#A9A395] mt-2">
-              Every journey is designed around passenger comfort, cleanliness, and dependable
-              service from Madurai.
+              {aboutContent?.body ||
+                'Every journey is designed around passenger comfort, cleanliness, and dependable service from Madurai.'}
             </p>
           </div>
 
@@ -447,14 +744,64 @@ export const HomePage: React.FC<HomePageProps> = ({
       <section className="py-14 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
         <div className="mb-8">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#D4AF37] mb-1.5">
-            Promotions & Seasonal Value
+            {packagesContent?.subtitle || 'Promotions & Seasonal Value'}
           </p>
           <h2 className="text-2xl sm:text-3xl font-black text-[#F7F4EA] font-serif">
-            Special Offers
+            {packagesContent?.title || 'Special Offers'}
           </h2>
         </div>
 
-        {SPECIAL_OFFERS.length > 0 ? (
+        {activePackages.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {activePackages.map((pkg) => (
+              <div
+                key={pkg.id}
+                className="bg-[#0B1712] border border-[#1C4532] hover:border-[#D4AF37]/60 rounded-2xl overflow-hidden flex flex-col justify-between transition shadow-lg"
+              >
+                <div>
+                  {pkg.image_url && (
+                    <img
+                      src={pkg.image_url}
+                      alt={pkg.package_name}
+                      className="w-full h-44 object-cover border-b border-[#163829]"
+                    />
+                  )}
+                  <div className="p-5">
+                    <div className="flex items-center justify-between gap-2 text-xs text-[#D4AF37] font-medium mb-1">
+                      <span>{pkg.destination}</span>
+                      <span>{pkg.duration}</span>
+                    </div>
+                    <h3 className="text-lg font-bold text-[#F7F4EA] font-serif">
+                      {pkg.package_name}
+                    </h3>
+                    {pkg.description && (
+                      <p className="text-xs text-[#D6D0C0] mt-2 leading-relaxed">
+                        {pkg.description}
+                      </p>
+                    )}
+                    {pkg.inclusions.length > 0 && (
+                      <p className="text-[11px] text-[#A9A395] mt-3">
+                        Includes: {pkg.inclusions.join(' · ')}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <div className="px-5 pb-5 pt-3 border-t border-[#163829] flex items-center justify-between gap-3">
+                  <span className="text-base font-bold text-[#E5C158] font-mono tabular-nums">
+                    ₹{Number(pkg.price).toLocaleString('en-IN')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onNavigateToBooking}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-[#D4AF37] text-[#060908] hover:bg-[#E5C158] transition cursor-pointer"
+                  >
+                    Book Package
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : SPECIAL_OFFERS.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {SPECIAL_OFFERS.map((offer) => (
               <div
@@ -486,9 +833,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                   Special Offers Coming Soon
                 </h3>
                 <p className="text-xs sm:text-sm text-[#D6D0C0] mt-2 leading-relaxed">
-                  Seasonal fare privileges and travel packages from BB Travels will be announced
-                  here. Standard luxury recliner tickets are currently open for booking at ₹850 per
-                  seat.
+                  {packagesContent?.body ||
+                    'Seasonal fare privileges and travel packages from BB Travels will be announced here. Standard luxury recliner tickets are currently open for booking at ₹850 per seat.'}
                 </p>
               </div>
             </div>
@@ -500,7 +846,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 className="px-6 py-3 rounded-xl text-xs font-bold bg-gradient-to-r from-[#E5C158] via-[#D4AF37] to-[#B58E24] text-[#060908] hover:from-[#F0D06B] hover:to-[#C79E2F] transition flex items-center gap-2 cursor-pointer whitespace-nowrap"
               >
                 <Ticket className="w-4 h-4" />
-                <span>Book Standard Ticket</span>
+                <span>{packagesContent?.cta_label || 'Book Standard Ticket'}</span>
               </button>
               <a
                 href={whatsappUrl}
@@ -578,7 +924,9 @@ export const HomePage: React.FC<HomePageProps> = ({
               </div>
 
               <a
-                href={`https://api.whatsapp.com/send?phone=${COMPANY_DETAILS.whatsappNumberDigits}&text=Hello%20BB%20Travels!%20I%20would%20like%20to%20share%20my%20travel%20feedback.`}
+                href={buildWhatsAppUrl(
+                  'Hello BB Travels! I would like to share my travel feedback.'
+                )}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-5 py-3 rounded-xl text-xs font-bold bg-[#0F3D2A] hover:bg-[#155038] border border-[#D4AF37]/45 text-[#E5C158] transition flex items-center gap-2 shrink-0 whitespace-nowrap self-start sm:self-center"

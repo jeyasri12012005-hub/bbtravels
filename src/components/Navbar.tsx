@@ -1,6 +1,7 @@
 import React from 'react';
 import { Bus, MessageSquare, Ticket, Image as ImageIcon, Home, Phone } from 'lucide-react';
 import { COMPANY_DETAILS } from '../data/initialBusData';
+import { buildWhatsAppUrl } from '../utils/whatsappNotification';
 
 interface NavbarProps {
   activeTab: 'home' | 'booking' | 'gallery';
@@ -8,7 +9,9 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ activeTab, onNavigate }) => {
-  const whatsappUrl = `https://api.whatsapp.com/send?phone=${COMPANY_DETAILS.whatsappNumberDigits}&text=Hello%20BB%20Travels!%20I%20would%20like%20to%20inquire%20about%20ticket%20booking.`;
+  const whatsappUrl = buildWhatsAppUrl(
+    'Hello BB Travels! I would like to inquire about ticket booking.'
+  );
 
   return (
     <header className="sticky top-0 z-40 w-full bg-[#090C0B]/95 backdrop-blur-md border-b border-[#D8B45A]/25">

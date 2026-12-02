@@ -1,12 +1,60 @@
-import { Seat, GalleryPhoto, PopularRoute, SpecialOffer, CustomerReview } from '../types/bus';
+import {
+  Seat,
+  GalleryPhoto,
+  PopularRoute,
+  SpecialOffer,
+  CustomerReview,
+  BoardingStop,
+  AvailableBusOption,
+} from '../types/bus';
+import { formatTime12h } from '../utils/dateUtils';
+
+export const BOARDING_STOPS_BY_CITY: Record<string, BoardingStop[]> = {
+  Madurai: [
+    { name: 'Mattuthavani Bus Stand', offsetMinutes: 0, landmark: 'Main Omni Bus Terminus' },
+    { name: 'Periyar / South Veli Street', offsetMinutes: 20, landmark: 'BB Travels Head Office' },
+    { name: 'Arapalayam Bus Stand', offsetMinutes: 40, landmark: 'West Madurai Pickup Point' },
+    { name: 'Thirumangalam', offsetMinutes: 65, landmark: 'NH-44 Highway Toll' },
+  ],
+  Chennai: [
+    { name: 'Koyambedu CMBT', offsetMinutes: 0, landmark: 'Omni Bus Terminal' },
+    { name: 'Guindy', offsetMinutes: 20, landmark: 'Kathipara Junction' },
+    { name: 'Tambaram', offsetMinutes: 40, landmark: 'MEP / Tambaram Gate' },
+    { name: 'Perungalathur', offsetMinutes: 55, landmark: 'Outer Ring Pickup' },
+  ],
+  Bengaluru: [
+    { name: 'Madiwala', offsetMinutes: 0, landmark: 'Total Mall Opp.' },
+    { name: 'Silk Board', offsetMinutes: 15, landmark: 'Outer Ring Junction' },
+    { name: 'Electronic City Toll', offsetMinutes: 35, landmark: 'Toll Plaza' },
+    { name: 'Majestic Bus Stand', offsetMinutes: -30, landmark: 'City Starting Point' },
+  ],
+  Coimbatore: [
+    { name: 'Gandhipuram Omni Bus Stand', offsetMinutes: 0, landmark: 'Platform 2' },
+    { name: 'Hopes College', offsetMinutes: 20, landmark: 'Avinashi Road' },
+    { name: 'KMCH', offsetMinutes: 30, landmark: 'Bypass Junction' },
+    { name: 'Singanallur', offsetMinutes: 45, landmark: 'Bus Stand' },
+  ],
+  Trichy: [
+    { name: 'Central Bus Stand', offsetMinutes: 0, landmark: 'Main Terminus' },
+    { name: 'Chatram Bus Stand', offsetMinutes: 20, landmark: 'Rockfort Pickup' },
+    { name: 'Tollgate', offsetMinutes: 35, landmark: 'Chennai Bypass' },
+    { name: 'Samayapuram', offsetMinutes: 50, landmark: 'Toll Plaza' },
+  ],
+  Salem: [
+    { name: 'New Bus Stand', offsetMinutes: 0, landmark: 'Omni Terminus' },
+    { name: 'AVR Circle', offsetMinutes: 15, landmark: 'Roundana' },
+    { name: 'Kondalampatti', offsetMinutes: 30, landmark: 'Bypass Junction' },
+    { name: 'Seelanaickenpatti', offsetMinutes: 40, landmark: 'Highway Stop' },
+  ],
+};
 
 export const COMPANY_DETAILS = {
   name: 'BB TRAVELS',
   tagline: 'Your Journey, Your Comfort.',
   address: 'South Veli Street, Madurai - 1, Tamil Nadu, India.',
   phone: '7598499066',
-  whatsapp: '+91 91595 28343',
-  whatsappNumberDigits: '919159528343',
+  whatsapp: '7598499066',
+  whatsappNumberDigits: '917598499066',
   cities: [
     'Madurai',
     'Chennai',
@@ -16,12 +64,12 @@ export const COMPANY_DETAILS = {
     'Salem',
   ],
   boardingPoints: {
-    Madurai: ['Mattuthavani Omni Bus Stand', 'Periyar Bus Stand', 'Arapalayam', 'Thirumangalam'],
-    Chennai: ['Koyambedu CMBT', 'Guindy', 'Tambaram', 'Perungalathur', 'Ashok Pillar'],
-    Bengaluru: ['Madiwala', 'Majestic Bus Stand', 'Electronic City Toll', 'Silk Board', 'Shanthi Nagar'],
-    Coimbatore: ['Gandhipuram Omni Bus Stand', 'Hopes College', 'KMCH', 'Singanallur'],
-    Trichy: ['Central Bus Stand', 'Chatram Bus Stand', 'Tollgate', 'Samayapuram'],
-    Salem: ['New Bus Stand', 'AVR Circle', 'Kondalampatti', 'Seelanaickenpatti'],
+    Madurai: BOARDING_STOPS_BY_CITY.Madurai.map((s) => s.name),
+    Chennai: BOARDING_STOPS_BY_CITY.Chennai.map((s) => s.name),
+    Bengaluru: BOARDING_STOPS_BY_CITY.Bengaluru.map((s) => s.name),
+    Coimbatore: BOARDING_STOPS_BY_CITY.Coimbatore.map((s) => s.name),
+    Trichy: BOARDING_STOPS_BY_CITY.Trichy.map((s) => s.name),
+    Salem: BOARDING_STOPS_BY_CITY.Salem.map((s) => s.name),
   },
 };
 
@@ -141,7 +189,7 @@ export const POPULAR_ROUTES: PopularRoute[] = [
     toCity: 'Chennai',
     routeLabel: 'Madurai ⇄ Chennai',
     coachType: 'Luxury AC Multi-Axle',
-    boardingPoint: 'Mattuthavani Omni Bus Stand',
+    boardingPoint: 'Mattuthavani Bus Stand',
     droppingPoint: 'Koyambedu CMBT',
     fare: 850,
   },
@@ -151,9 +199,9 @@ export const POPULAR_ROUTES: PopularRoute[] = [
     toCity: 'Bengaluru',
     routeLabel: 'Madurai ⇄ Bengaluru',
     coachType: 'Overnight Express',
-    boardingPoint: 'Mattuthavani Omni Bus Stand',
+    boardingPoint: 'Mattuthavani Bus Stand',
     droppingPoint: 'Madiwala',
-    fare: 850,
+    fare: 950,
   },
   {
     id: 'madurai-coimbatore',
@@ -161,9 +209,9 @@ export const POPULAR_ROUTES: PopularRoute[] = [
     toCity: 'Coimbatore',
     routeLabel: 'Madurai ⇄ Coimbatore',
     coachType: 'Semi-Sleeper Service',
-    boardingPoint: 'Mattuthavani Omni Bus Stand',
+    boardingPoint: 'Mattuthavani Bus Stand',
     droppingPoint: 'Gandhipuram Omni Bus Stand',
-    fare: 850,
+    fare: 650,
   },
   {
     id: 'madurai-trichy-salem',
@@ -171,11 +219,151 @@ export const POPULAR_ROUTES: PopularRoute[] = [
     toCity: 'Trichy',
     routeLabel: 'Madurai ⇄ Trichy & Salem',
     coachType: '2+1 Luxury Recliner',
-    boardingPoint: 'Mattuthavani Omni Bus Stand',
+    boardingPoint: 'Mattuthavani Bus Stand',
     droppingPoint: 'Central Bus Stand',
-    fare: 850,
+    fare: 550,
   },
 ];
+
+const ROUTE_BASE_CONFIG: Record<string, { duration: string; baseFare: number }> = {
+  'Madurai-Chennai': { duration: '7h 45m', baseFare: 850 },
+  'Chennai-Madurai': { duration: '7h 45m', baseFare: 850 },
+  'Madurai-Bengaluru': { duration: '8h 00m', baseFare: 950 },
+  'Bengaluru-Madurai': { duration: '8h 00m', baseFare: 950 },
+  'Madurai-Coimbatore': { duration: '4h 30m', baseFare: 650 },
+  'Coimbatore-Madurai': { duration: '4h 30m', baseFare: 650 },
+  'Madurai-Trichy': { duration: '2h 45m', baseFare: 550 },
+  'Trichy-Madurai': { duration: '2h 45m', baseFare: 550 },
+  'Madurai-Salem': { duration: '4h 15m', baseFare: 650 },
+  'Salem-Madurai': { duration: '4h 15m', baseFare: 650 },
+};
+
+function addHoursAndMinutes24(time24: string, addHours: number, addMins: number): string {
+  const [h, m] = time24.split(':').map(Number);
+  const total = ((h * 60 + m + addHours * 60 + addMins) % (24 * 60));
+  const nh = Math.floor(total / 60);
+  const nm = total % 60;
+  return `${String(nh).padStart(2, '0')}:${String(nm).padStart(2, '0')}`;
+}
+
+export function getDefaultBusesForRoute(fromCity: string, toCity: string): AvailableBusOption[] {
+  if (!fromCity || !toCity || fromCity === toCity) return [];
+  const key = `${fromCity}-${toCity}`;
+  const cfg = ROUTE_BASE_CONFIG[key] || { duration: '6h 30m', baseFare: 850 };
+
+  const durMatch = cfg.duration.match(/(\d+)h\s*(\d+)m/);
+  const durH = durMatch ? Number(durMatch[1]) : 6;
+  const durM = durMatch ? Number(durMatch[2]) : 30;
+
+  const presets = [
+    {
+      suffix: 'royal-night',
+      busName: 'BB Travels Royal Multi-Axle',
+      busNumber: 'BB-01',
+      coachType: '2+1 Luxury AC Recliner',
+      dep24: '21:30',
+      fareDelta: 0,
+      booked: ['A3', 'B2'],
+    },
+    {
+      suffix: 'emerald-express',
+      busName: 'BB Travels Emerald Express',
+      busNumber: 'BB-02',
+      coachType: 'AC Multi-Axle Semi-Sleeper',
+      dep24: '22:45',
+      fareDelta: 100,
+      booked: ['A1', 'A5', 'B4'],
+    },
+    {
+      suffix: 'daylight-coach',
+      busName: 'BB Travels Morning Luxury',
+      busNumber: 'BB-03',
+      coachType: 'Executive 2+1 AC Seater',
+      dep24: '06:30',
+      fareDelta: -50,
+      booked: ['B1'],
+    },
+  ];
+
+  return presets.map((p) => {
+    const arr24 = addHoursAndMinutes24(p.dep24, durH, durM);
+    const fare = Math.max(450, cfg.baseFare + p.fareDelta);
+    return {
+      id: `${key.toLowerCase()}-${p.suffix}`,
+      scheduleId: null,
+      busId: null,
+      busName: p.busName,
+      busNumber: p.busNumber,
+      coachType: p.coachType,
+      departureTime24: p.dep24,
+      arrivalTime24: arr24,
+      departureTimeLabel: formatTime12h(p.dep24),
+      arrivalTimeLabel: formatTime12h(arr24),
+      durationLabel: cfg.duration,
+      fare,
+      seatCapacity: 20,
+      bookedSeatIds: p.booked,
+      source: 'standard',
+    };
+  });
+}
+
+export function createSeatsForBus(
+  fare: number,
+  bookedSeatIds: string[] = ['A3', 'B2'],
+  routeLabel = 'Madurai Route'
+): Seat[] {
+  const bookedSet = new Set(bookedSeatIds);
+  const seats: Seat[] = [];
+
+  for (let row = 1; row <= 10; row++) {
+    const id = `A${row}`;
+    const isBooked = bookedSet.has(id);
+    seats.push({
+      id,
+      row,
+      column: 'left-window',
+      deck: 'lower',
+      type: 'luxury-recliner',
+      fare,
+      status: isBooked ? 'booked' : 'available',
+      passenger: isBooked
+        ? {
+            name: row === 3 ? 'Karthik V.' : 'Reserved Passenger',
+            gender: row % 2 === 1 ? 'male' : 'female',
+            pnr: `BB-${1000 + row}`,
+            bookedAt: 'Confirmed Booking',
+            route: routeLabel,
+          }
+        : undefined,
+    });
+  }
+
+  for (let row = 1; row <= 10; row++) {
+    const id = `B${row}`;
+    const isBooked = bookedSet.has(id);
+    seats.push({
+      id,
+      row,
+      column: 'right-window',
+      deck: 'lower',
+      type: 'luxury-recliner',
+      fare,
+      status: isBooked ? 'booked' : 'available',
+      passenger: isBooked
+        ? {
+            name: row === 2 ? 'Ananya S.' : 'Reserved Passenger',
+            gender: row % 2 === 0 ? 'female' : 'male',
+            pnr: `BB-${2000 + row}`,
+            bookedAt: 'Confirmed Booking',
+            route: routeLabel,
+          }
+        : undefined,
+    });
+  }
+
+  return seats;
+}
 
 // Active offers from existing website data (empty until active promotional offers are added)
 export const SPECIAL_OFFERS: SpecialOffer[] = [];

@@ -1,21 +1,30 @@
 import React from 'react';
-import { Seat } from '../types/bus';
-import { Check } from 'lucide-react';
+import { Seat, AvailableBusOption } from '../types/bus';
+import { Check, Clock, Bus as BusIcon } from 'lucide-react';
 import { MalePassengerModel, FemalePassengerModel } from './PassengerModel';
+import { formatDisplayDate } from '../utils/dateUtils';
 
 interface SeatLayoutMapProps {
   seats: Seat[];
   selectedSeatIds: string[];
   onToggleSeat: (seatId: string) => void;
+  selectedBus?: AvailableBusOption | null;
+  routeLabel?: string;
+  journeyDate?: string;
 }
 
 export const SeatLayoutMap: React.FC<SeatLayoutMapProps> = ({
   seats,
   selectedSeatIds,
   onToggleSeat,
+  selectedBus,
+  routeLabel,
+  journeyDate,
 }) => {
   const rowASeats = seats.filter((s) => s.id.startsWith('A')).sort((a, b) => a.row - b.row);
   const rowBSeats = seats.filter((s) => s.id.startsWith('B')).sort((a, b) => a.row - b.row);
+  const seatFare = selectedBus?.fare ?? seats[0]?.fare ?? 850;
+  const availableCount = seats.filter((s) => s.status === 'available').length;
 
   return (
     <div className="bg-[#0B1712] border border-[#1C4532] rounded-2xl p-5 sm:p-6 shadow-2xl">
@@ -25,16 +34,38 @@ export const SeatLayoutMap: React.FC<SeatLayoutMapProps> = ({
           <h3 className="text-lg font-bold text-[#F7F4EA] font-serif flex flex-wrap items-center gap-2.5">
             <span>Cabin Seating Layout</span>
             <span className="text-xs font-sans font-medium text-[#D4AF37]">
-              · 2+1 Luxury Recliner
+              · {selectedBus ? `${selectedBus.coachType} (${selectedBus.busNumber})` : '2+1 Luxury Recliner'}
             </span>
           </h3>
-          <p className="text-xs text-[#A9A395] mt-0.5">
-            Select one or more seats. Window seats are indicated along the sides.
-          </p>
+          {selectedBus ? (
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#D6D0C0]">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-[#E5C158]">
+                <BusIcon className="w-3.5 h-3.5" />
+                {selectedBus.busName}
+              </span>
+              {routeLabel && <span className="text-[#A9A395]">· {routeLabel}</span>}
+              {journeyDate && (
+                <span className="text-[#A9A395] tabular-nums">
+                  · {formatDisplayDate(journeyDate)}
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1 text-[#F7F4EA] tabular-nums">
+                <Clock className="w-3.5 h-3.5 text-[#D4AF37]" />
+                {selectedBus.departureTimeLabel} → {selectedBus.arrivalTimeLabel}
+              </span>
+              <span className="text-emerald-400 font-semibold tabular-nums">
+                · {availableCount} Seats Available
+              </span>
+            </div>
+          ) : (
+            <p className="text-xs text-[#A9A395] mt-0.5">
+              Select one or more seats. Window seats are indicated along the sides.
+            </p>
+          )}
         </div>
 
         {/* Clear Seat Legend (Green = Available, Red = Booked, Blue = Selected) */}
-        <div className="flex items-center gap-4 text-xs">
+        <div className="flex items-center gap-4 text-xs shrink-0">
           <div className="flex items-center gap-1.5 text-emerald-400 font-medium">
             <span className="w-3.5 h-3.5 rounded bg-emerald-600 border border-emerald-400" />
             <span>Available</span>
@@ -75,7 +106,7 @@ export const SeatLayoutMap: React.FC<SeatLayoutMapProps> = ({
             <div className="flex items-center justify-between text-xs font-semibold text-[#D6D0C0] mb-2">
               <span>ROW A · Left Window Line</span>
               <span className="text-[#D4AF37] font-mono tabular-nums text-[11px]">
-                ₹850 / Seat
+                ₹{seatFare} / Seat
               </span>
             </div>
 
@@ -103,7 +134,7 @@ export const SeatLayoutMap: React.FC<SeatLayoutMapProps> = ({
                     title={
                       isBooked
                         ? `Seat ${seat.id} is booked by ${seat.passenger?.name || 'Passenger'} (${seat.passenger?.gender})`
-                        : `Seat ${seat.id} is available`
+                        : `Seat ${seat.id} is available · ₹${seat.fare || seatFare}`
                     }
                   >
                     <span className="font-mono text-xs tabular-nums">{seat.id}</span>
@@ -120,7 +151,7 @@ export const SeatLayoutMap: React.FC<SeatLayoutMapProps> = ({
                       <Check className="w-4 h-4 text-white" />
                     ) : (
                       <span className="text-[10px] text-emerald-100 font-normal tabular-nums">
-                        ₹850
+                        ₹{seat.fare || seatFare}
                       </span>
                     )}
 
@@ -145,7 +176,7 @@ export const SeatLayoutMap: React.FC<SeatLayoutMapProps> = ({
             <div className="flex items-center justify-between text-xs font-semibold text-[#D6D0C0] mb-2">
               <span>ROW B · Right Window Line</span>
               <span className="text-[#D4AF37] font-mono tabular-nums text-[11px]">
-                ₹850 / Seat
+                ₹{seatFare} / Seat
               </span>
             </div>
 
@@ -173,7 +204,7 @@ export const SeatLayoutMap: React.FC<SeatLayoutMapProps> = ({
                     title={
                       isBooked
                         ? `Seat ${seat.id} is booked by ${seat.passenger?.name || 'Passenger'} (${seat.passenger?.gender})`
-                        : `Seat ${seat.id} is available`
+                        : `Seat ${seat.id} is available · ₹${seat.fare || seatFare}`
                     }
                   >
                     <span className="font-mono text-xs tabular-nums">{seat.id}</span>
@@ -190,7 +221,7 @@ export const SeatLayoutMap: React.FC<SeatLayoutMapProps> = ({
                       <Check className="w-4 h-4 text-white" />
                     ) : (
                       <span className="text-[10px] text-emerald-100 font-normal tabular-nums">
-                        ₹850
+                        ₹{seat.fare || seatFare}
                       </span>
                     )}
 
@@ -206,7 +237,11 @@ export const SeatLayoutMap: React.FC<SeatLayoutMapProps> = ({
 
         {/* Footer info note */}
         <div className="mt-4 pt-3 border-t border-[#163829] text-[11px] text-[#A9A395] flex flex-wrap items-center justify-between gap-2">
-          <span>* Seats A3 (Male) and B2 (Female) are initial sample passenger seats.</span>
+          <span>
+            {selectedBus
+              ? `Showing live seating for ${selectedBus.busName} (${selectedBus.departureTimeLabel}).`
+              : '* Seats A3 (Male) and B2 (Female) are initial sample passenger seats.'}
+          </span>
           <span className="text-[#D4AF37] font-medium">
             Selected seats update with your chosen Male/Female model upon booking.
           </span>
@@ -217,3 +252,4 @@ export const SeatLayoutMap: React.FC<SeatLayoutMapProps> = ({
 };
 
 export default SeatLayoutMap;
+
